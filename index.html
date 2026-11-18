@@ -1,0 +1,931 @@
+<title>穩賺不賠的陷阱</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one phone-width column. Home (level map) -> briefing -> HUD + simulated phone -> decision -> debrief. */
+:root{
+  --bg:#edf0f4; --panel:#ffffff; --fg:#14202b; --muted:#5b6b7a; --line:#d5dce3;
+  --alert:#d62839; --alert-soft:#fde8ea; --safe:#0b8f6a; --safe-soft:#def5ec; --warn:#a85f00; --warn-soft:#fff1d6;
+  --ink:#0f2a43; --ink2:#173a5c; --ink-fg:#ffffff; --gold:#ffd166;
+  --shadow:0 6px 20px rgba(15,42,67,.10);
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  /* simulated apps keep fixed colours in both themes */
+  --ig-bg:#ffffff; --ig-fg:#111; --ig-mut:#737373;
+  --ln-bg:#8fb4d9; --ln-bar:#2b3a4a; --ln-in:#ffffff; --ln-ink:#111;
+  --web-bg:#fff8ec; --web-ink:#2a1d0c; --web-acc:#e8590c;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1118; --panel:#152029; --fg:#e8eef3; --muted:#94a3b1; --line:#283745;
+  --alert:#ff5a6a; --alert-soft:#3a1a20; --safe:#3ccf9d; --safe-soft:#12362b; --warn:#ffc15a; --warn-soft:#3a2d12;
+  --ink:#1d3a57; --ink2:#244a70; --shadow:0 6px 20px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1118; --panel:#152029; --fg:#e8eef3; --muted:#94a3b1; --line:#283745;
+  --alert:#ff5a6a; --alert-soft:#3a1a20; --safe:#3ccf9d; --safe-soft:#12362b; --warn:#ffc15a; --warn-soft:#3a2d12;
+  --ink:#1d3a57; --ink2:#244a70; --shadow:0 6px 20px rgba(0,0,0,.35); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;
+  padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sec{display:flex;flex-direction:column;gap:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;font-weight:900;line-height:1.22;text-wrap:balance}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--alert);font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--alert);outline-offset:2px}
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:700;font-size:16px;width:100%;transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.98)}.btn:hover{filter:brightness(1.06)}
+.btn-main{background:var(--alert);color:#fff;box-shadow:0 4px 0 #9d1c29}
+.btn-safe{background:var(--safe);color:#fff;box-shadow:0 4px 0 #076b4f}
+.btn-ink{background:var(--ink);color:#fff;box-shadow:0 4px 0 #091b2d}
+.btn-ghost{background:var(--panel);border:1.5px solid var(--line)}
+.btn-sm{width:auto;padding:8px 14px;font-size:13px;border-radius:99px}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.muted{color:var(--muted)}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.avs{display:block;border-radius:50%;overflow:hidden;flex:none}
+.avs svg{display:block;width:100%;height:100%}
+.avs.ring{box-shadow:0 0 0 2px #fff,0 0 0 4px #ee2a7b}
+
+/* ---------- home ---------- */
+.hero{background:radial-gradient(120% 120% at 100% 0%,var(--ink2) 0%,var(--ink) 60%);color:var(--ink-fg);border-radius:24px;padding:24px 20px 22px;display:grid;gap:12px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.hero .eyebrow{color:var(--gold)}
+.hero p{opacity:.9;max-width:26ch}
+.hero .art{position:absolute;right:6px;top:0;width:120px;height:170px;opacity:.95}
+.hero h1{position:relative;z-index:1;max-width:11ch}
+.money{display:flex;align-items:baseline;gap:8px;font-family:var(--mono);font-weight:700;position:relative;z-index:1}
+.money b{font-size:30px;color:var(--gold)}
+.money span{font-size:13px;opacity:.8;font-family:var(--font);font-weight:500}
+.lvls{display:grid;gap:12px}
+.lvcard{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow);transition:transform .12s,border-color .12s}
+.lvcard:hover{transform:translateY(-2px);border-color:var(--ink)}
+.lvcard .ico{width:56px;height:56px;border-radius:16px;overflow:hidden}
+.lvcard .ico svg{display:block;width:100%;height:100%}
+.lvcard b{display:block;font-size:16px;line-height:1.3}
+.lvcard small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.lvcard .no{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--alert);font-weight:700}
+.diff{display:flex;gap:3px;margin-top:6px}
+.diff i{width:16px;height:5px;border-radius:3px;background:var(--line)}
+.diff i.on{background:var(--alert)}
+.rk{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:20px;background:var(--bg);color:var(--muted);border:1.5px dashed var(--line)}
+.rk.has{border:0;color:#fff;background:var(--ink)}
+.rk.has.S{background:linear-gradient(135deg,#f5a524,#ffd166);color:#3a2600}
+.allclear{background:var(--safe-soft);color:var(--safe);border:1.5px solid var(--safe);border-radius:16px;padding:12px 14px;font-weight:700;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12.5px;padding:4px 11px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.chip b{color:var(--fg);font-family:var(--mono)}
+
+/* ---------- brief ---------- */
+.bhero{border-radius:24px;padding:22px 20px;color:#fff;display:grid;gap:10px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.bhero .no{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--gold);font-weight:700}
+.bhero h2{font-size:25px;font-weight:900;line-height:1.25;position:relative;z-index:1}
+.bhero p{opacity:.92;position:relative;z-index:1}
+.bhero .art{position:absolute;right:-6px;bottom:-10px;width:130px;height:130px;opacity:.9}
+.steps{display:grid;gap:12px;padding:0;margin:0;list-style:none}
+.steps li{display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start}
+.steps .ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:12px;font-family:var(--mono)}
+.steps b{display:block;font-size:14px}
+.steps span{font-size:13px;color:var(--muted)}
+.best{font-size:13px;color:var(--muted);text-align:center}
+
+/* ---------- HUD ---------- */
+.hud{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.lvtag{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--alert);letter-spacing:.08em}
+.time{font-family:var(--mono);font-weight:700;font-size:30px;min-width:3.4ch;font-variant-numeric:tabular-nums;line-height:1}
+.time.low{color:var(--alert);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--safe);transition:width .1s linear,background .3s}
+.bar i.low{background:var(--alert)}
+.dots{display:flex;gap:5px}
+.dots i{width:13px;height:13px;border-radius:50%;border:2px solid var(--line);background:transparent;transition:.2s}
+.dots i.on{background:var(--alert);border-color:var(--alert);transform:scale(1.15)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tab{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 4px;font-size:13px;font-weight:700;text-align:center;line-height:1.3}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--ink-fg);border-color:var(--ink)}
+.tab small{display:block;font-family:var(--mono);font-weight:500;opacity:.8}
+.caption{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.55}
+.caption b{font-family:var(--mono);letter-spacing:.06em;margin-right:6px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.float{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%) translateY(-6px);z-index:40;background:var(--alert);color:#fff;
+  padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+.float.show{opacity:1;transform:translateX(-50%)}
+.float.good{background:var(--safe)}
+
+/* ---------- phone ---------- */
+.phone{border:7px solid #15151a;border-radius:36px;overflow:hidden;background:#000;height:530px;position:relative;display:flex;flex-direction:column;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.sbar{height:28px;flex:none;background:#0d0d10;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:11px;font-weight:700;font-family:system-ui,sans-serif;position:relative}
+.sbar::before{content:"";position:absolute;left:50%;top:6px;width:64px;height:16px;border-radius:99px;background:#000;transform:translateX(-50%);border:1px solid #222}
+.sbar .r{display:flex;gap:6px;align-items:center}
+.sig{display:flex;gap:1.5px;align-items:flex-end;height:9px}.sig i{width:2.5px;background:#fff;border-radius:1px}.sig i:nth-child(1){height:3px}.sig i:nth-child(2){height:5px}.sig i:nth-child(3){height:7px}.sig i:nth-child(4){height:9px}
+.batt{width:20px;height:9px;border:1.5px solid #fff;border-radius:3px;position:relative}.batt::after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:65%;background:#fff;border-radius:1px}
+.screen{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.hot{display:block;width:100%;text-align:inherit;background:none;border:0;padding:0;font:inherit;color:inherit;position:relative;border-radius:6px}
+.hot.found{outline:3px solid var(--alert);outline-offset:2px;animation:pop .35s ease-out;cursor:default}
+.hot.found::after{content:"破綻";position:absolute;right:-2px;top:-13px;background:var(--alert);color:#fff;font-size:11px;font-weight:700;padding:0 7px;border-radius:4px;line-height:18px;font-family:var(--font);z-index:5}
+.hot.shake{animation:shake .3s}
+.hot.hint{outline:3px dashed #f5a524;outline-offset:3px;animation:hint .8s ease-in-out 4}
+@keyframes pop{0%{outline-offset:16px;outline-color:transparent}100%{outline-offset:2px}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes hint{50%{outline-offset:8px;outline-color:#f5a52455}}
+@media (prefers-reduced-motion:reduce){.hot.found,.hot.shake,.hot.hint,.time.low,.glitch{animation:none}}
+
+/* IG */
+.ig{background:var(--ig-bg);color:var(--ig-fg);min-height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;font-size:14px}
+.ig-top{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.ig-top .nm{flex:1;min-width:0;line-height:1.25}
+.ig-top .nm b{display:block;font-size:13px}.ig-top .nm .hot{font-size:11px;color:var(--ig-mut);width:auto}
+.fol{color:#0095f6;font-weight:700;font-size:13px;width:auto!important}
+.stories{display:flex;gap:12px;padding:2px 12px 10px;overflow-x:auto}
+.stories .hot{width:auto;text-align:center;font-size:10px;color:var(--ig-mut);flex:none}
+.stories .avs{margin:0 auto 3px}
+.bio{margin:0 12px 10px;padding:8px 10px;background:#f4f4f4;border-radius:10px;font-size:12.5px;line-height:1.5}
+.bio .hot{width:auto}
+.pic{aspect-ratio:1/1;position:relative;overflow:hidden;background:#101826}
+.pic svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.pic>.hot{position:absolute;inset:0;border-radius:0;display:grid;place-items:start center;padding-top:14%}
+.pic .big{color:#ffe08a;font-weight:900;font-size:40px;text-align:center;line-height:1.12;text-shadow:0 3px 14px #000b}
+.pic .big small{display:block;color:#fff;font-size:14px;font-weight:500;margin-top:8px;letter-spacing:.06em}
+.dotsrow{display:flex;justify-content:center;gap:4px;padding:6px}
+.dotsrow i{width:6px;height:6px;border-radius:50%;background:#c7c7c7}.dotsrow i:first-child{background:#0095f6}
+.ig-acts{display:flex;gap:14px;padding:6px 12px 2px;width:auto!important}
+.ig-acts svg{width:24px;height:24px}
+.ig-body{padding:0 12px 18px;display:grid;gap:7px}
+.tag{color:#00376b}
+.cmt{display:grid;grid-template-columns:auto 1fr;gap:6px;font-size:13px}
+.cmt b{font-size:12.5px}
+
+/* LINE */
+.ln{background:var(--ln-bg);min-height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;font-size:14px;color:var(--ln-ink)}
+.ln-top{background:var(--ln-bar);color:#fff;padding:10px 12px;display:flex;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2;align-items:center}
+.ln-top .hot{width:auto;color:#fff}
+.ln-top b{font-size:14px}.ln-top span{font-size:12px;opacity:.75}
+.ln-list{padding:12px;display:grid;gap:13px}
+.date{justify-self:center;font-size:11px;background:#0003;color:#fff;padding:1px 10px;border-radius:99px}
+.pin{background:#fff9;border-radius:10px;padding:6px 10px;font-size:12px}
+.pin .hot{width:auto}
+.msg{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}
+.msg .who{font-size:11px;color:#1b2b3a;margin-bottom:2px}
+.bub-wrap{display:flex;align-items:flex-end;gap:6px}
+.bub{background:var(--ln-in);padding:8px 11px;border-radius:4px 14px 14px 14px;max-width:100%;overflow-wrap:anywhere;text-align:left;width:auto!important}
+.bub-wrap time{font-size:10px;color:#1b2b3a;flex:none}
+.bub .lk{color:#1a56c4;text-decoration:underline}
+.bub.me{background:#8de055}
+.msg.me{grid-template-columns:1fr}.msg.me .bub-wrap{justify-content:flex-end}.msg.me .bub{border-radius:14px 4px 14px 14px}
+.shot{background:var(--ln-in);padding:8px;border-radius:4px 14px 14px 14px;display:grid;gap:8px;width:100%;max-width:260px}
+.shot-in{background:#0f1c2e;color:#fff;border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.shot-in small{opacity:.7;font-size:11px}
+.shot-in b{font-family:var(--mono);color:#ff6b6b;font-size:24px}
+.shot-in span{font-size:12px;color:#ff9a9a;font-family:var(--mono)}
+.sticker{font-size:30px;line-height:1}
+
+/* Dating app */
+.dt{background:#fff4f6;min-height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;font-size:14px;color:#2b1a22}
+.dt-top{background:linear-gradient(90deg,#ff5f8f,#ff8a5c);color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:2}
+.dt-top .hot{width:auto;color:#fff}
+.dt-top b{font-size:14px;display:block;line-height:1.2}.dt-top span{font-size:11px;opacity:.9}
+.dt-list{padding:12px;display:grid;gap:12px}
+.dt-card{background:#fff;border-radius:16px;padding:10px;display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;box-shadow:0 2px 8px #ff5f8f22;font-size:12.5px}
+.dt-card .hot{width:auto}
+.dt-card em{font-style:normal;display:inline-block;background:#ffe0e8;color:#c4285a;border-radius:99px;padding:0 8px;font-size:11px;margin:2px 4px 0 0}
+.dt .msg{grid-template-columns:34px 1fr}
+.dt .bub{background:#fff;box-shadow:0 1px 4px #0001}
+.dt .bub.me{background:#ffd0dd}
+.dt-input{display:flex;gap:8px;padding:8px 12px 14px}
+.dt-input .hot{background:#fff;border-radius:99px;padding:9px 14px;color:#a59299;font-size:13px;border:1px solid #f1d3db}
+
+/* Trading app */
+.tr{background:#0b1220;color:#e8eef7;min-height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;font-size:14px}
+.tr-top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px}
+.tr-top .hot{width:auto}
+.tr-top b{font-size:17px;letter-spacing:.02em}.tr-top b em{color:#f0b90b;font-style:normal}
+.vip{font-family:var(--mono);font-size:11px;background:#f0b90b22;color:#f0b90b;border:1px solid #f0b90b66;border-radius:99px;padding:1px 9px}
+.balance{margin:4px 14px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#14243f,#0e1b33);border:1px solid #1f3256}
+.balance small{color:#8ea3c4;font-size:12px}
+.balance .amt{font-family:var(--mono);font-weight:700;font-size:28px}
+.balance .gain{font-family:var(--mono);color:#20d68a;font-size:13px}
+.balance svg{width:100%;height:56px;display:block;margin-top:6px}
+.tr .badges2{margin:10px 14px 0;display:flex;gap:6px;flex-wrap:wrap;width:auto!important}
+.tr .badges2 span{font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid #2a4170;color:#9db4dd}
+.tr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 14px 0}
+.tr-actions .hot{background:#1b2c4d;border-radius:12px;padding:10px;text-align:center;font-weight:700}
+.tr-actions .hot.y{background:#f0b90b;color:#1a1400}
+.wd{margin:12px 14px 0;padding:12px;border-radius:14px;background:#2a1519;border:1.5px dashed #ff6b6b}
+.wd h4{margin:0 0 4px;font-size:13px;color:#ff9a9a}
+.wd .hot{font-size:13px;line-height:1.7}
+.mkt{margin:12px 14px 18px;display:grid;gap:6px;font-size:12.5px}
+.mkt .hot{display:flex;justify-content:space-between;font-family:var(--mono);padding:6px 10px;background:#111c31;border-radius:10px}
+.mkt .up{color:#20d68a}
+
+/* Video ad */
+.vd{background:#0a0a0f;min-height:100%;position:relative;color:#fff;font-family:system-ui,"Noto Sans TC",sans-serif}
+.vframe{position:relative;aspect-ratio:3/4;overflow:hidden;background:#0b1630}
+.vframe svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.vframe .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0000 0 3px,#0002 3px 4px);pointer-events:none}
+.vframe .glitch{position:absolute;left:0;right:0;height:10px;background:#ff2d5544;mix-blend-mode:screen;animation:gl 2.4s steps(1) infinite;pointer-events:none}
+@keyframes gl{0%{top:30%}20%{top:62%}40%{top:18%}60%{top:74%}80%{top:44%}100%{top:30%}}
+.vframe .face{position:absolute;left:27%;top:28%;width:46%;height:36%;border-radius:50%}
+.vframe .promo{position:absolute;left:10px;right:10px;bottom:10px;background:linear-gradient(90deg,#d62839,#ff7a45);border-radius:12px;padding:8px 12px;font-weight:900;font-size:16px;line-height:1.3;text-align:left}
+.vframe .promo small{display:block;font-size:11px;font-weight:500;opacity:.95;margin-top:2px}
+.vd-name{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;font-size:12px;z-index:2;width:auto!important}
+.vd-side{position:absolute;right:8px;bottom:84px;display:grid;gap:12px;font-size:11px;text-align:center;z-index:2}
+.vd-side .hot{width:auto}
+.vd-side svg{width:26px;height:26px;display:block;margin:0 auto}
+.vd-info{padding:10px 12px 18px;display:grid;gap:8px;font-size:13px}
+.vd-info .hot{width:auto}
+.vd-c{background:#1a1a22;border-radius:10px;padding:8px 10px;color:#aab}
+
+/* Site */
+.web{background:var(--web-bg);color:var(--web-ink);min-height:100%;font-size:14px}
+.web.dark{background:#0a1a2f;color:#e6efff}
+.urlbar{background:#e7e2d6;padding:6px 10px;display:flex;gap:6px;align-items:center;color:#333}
+.web.dark .urlbar{background:#16263f;color:#cfe}
+.urlbar .hot{font-family:var(--mono);font-size:11px;background:#fff;border-radius:99px;padding:3px 10px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#222}
+.nav{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:2px solid var(--web-ink)}
+.web.dark .nav{border-color:#27406a}
+.nav b{font-size:19px;font-weight:900;letter-spacing:-.02em}.nav b em{color:var(--web-acc);font-style:normal}
+.nav .links{display:flex;gap:12px;font-size:12px}.nav .links .hot,.nav>.hot{width:auto}
+.web-hero{padding:18px 14px 8px}.web-hero h3{font-size:22px;font-weight:900;line-height:1.3}.web-hero p{font-size:13px;margin-top:6px;color:#5a4a33}
+.web.dark .web-hero p{color:#9db4dd}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:10px 14px;width:auto!important}
+.badges span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:#1f7a4d;color:#fff}
+.plan{margin:10px 14px;padding:12px;border:2px solid var(--web-ink);border-radius:14px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;width:auto!important}
+.plan b{font-size:15px}.plan span{font-family:var(--mono);font-weight:700;color:var(--web-acc)}
+.pay{margin:10px 14px;padding:12px;background:#fff;border:2px dashed var(--web-acc);border-radius:14px}
+.web.dark .pay{background:#10243f;border-color:#f0b90b}
+.pay h4{margin:0 0 6px;font-size:13px}
+.pay .hot{font-family:var(--mono);font-size:12.5px;line-height:1.75;overflow-wrap:anywhere}
+.pay p{font-size:12px;margin-top:6px;color:#5a4a33}.web.dark .pay p{color:#9db4dd}
+.rate{margin:10px 14px;padding:12px;border-radius:14px;background:linear-gradient(135deg,#12315a,#0d2342);border:1px solid #27406a;width:auto!important;display:grid;gap:2px}
+.rate b{font-family:var(--mono);font-size:30px;color:#20d68a}
+.rate small{color:#9db4dd}
+.web svg.chart{display:block;margin:6px 14px;width:calc(100% - 28px);height:64px}
+.hours{margin:6px 14px;font-size:12px;color:#5a4a33}.hours .hot{width:auto}
+.web.dark .hours,.web.dark .faq,.web.dark .copy{color:#8aa3cc}
+.faq{margin:10px 14px 4px;font-size:12px;color:#5a4a33;display:flex;gap:14px;flex-wrap:wrap}.faq .hot{width:auto}
+.copy{margin:6px 14px 18px;font-size:11px;color:#8a7a60}.copy .hot{width:auto}
+
+/* ---------- log ---------- */
+.log{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.log li{font-size:13.5px;padding:9px 12px;border-radius:12px;background:var(--alert-soft);border-left:4px solid var(--alert);animation:slide .25s ease-out}
+.log li b{display:block;font-size:12px;color:var(--alert);letter-spacing:.04em}
+.log li.ok{background:var(--panel);border-left-color:var(--line);color:var(--muted)}
+.log li.hint{background:var(--warn-soft);border-left-color:var(--warn);color:var(--warn)}
+.log:empty::before{content:"點擊畫面中可疑的地方，圈出詐騙破綻。每找到一個 +1 秒，點到正常內容扣 3 秒。";color:var(--muted);font-size:13.5px}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}}
+
+/* ---------- decision ---------- */
+.dm{background:var(--ln-bg);border-radius:20px;padding:14px;display:grid;gap:10px;font-family:system-ui,"Noto Sans TC",sans-serif;color:#111;box-shadow:var(--shadow)}
+.dm .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#1b2b3a}
+.dm .top div{display:flex;gap:8px;align-items:center}
+.dm .bub{font-size:14px}
+.cd{font-family:var(--mono);font-weight:700;color:var(--alert);font-size:15px}
+.found-list{display:flex;flex-wrap:wrap;gap:6px}
+.found-list span{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--alert-soft);color:var(--alert);font-weight:700}
+.choice{display:grid;gap:12px}
+
+/* ---------- overlay ---------- */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(8,14,20,.84);display:grid;place-items:center;padding:20px}
+.ov-card{background:var(--panel);border-radius:24px;padding:22px 20px;max-width:360px;width:100%;display:grid;gap:12px;text-align:center}
+.ov-ic{width:64px;height:64px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px;color:#fff}
+.ov-ic.call{background:var(--safe);animation:ring 1s ease-in-out infinite}
+.ov-ic.pay{background:var(--alert)}
+@keyframes ring{50%{transform:scale(1.1)}}
+.ov-lines{display:grid;gap:8px;text-align:left;font-size:14px;min-height:96px}
+.ov-lines p{background:var(--bg);padding:8px 12px;border-radius:12px;animation:slide .3s ease-out}
+.ov-lines p.agent{background:var(--safe-soft);color:var(--safe);font-weight:700}
+.ov-lines p.bad{background:var(--alert-soft);color:var(--alert);font-weight:700}
+
+/* ---------- result ---------- */
+.msgbox{padding:16px;border-radius:18px;font-weight:700;font-size:16px;line-height:1.6}
+.msgbox small{display:block;font-weight:500;font-size:13px;margin-top:6px;opacity:.9}
+.msgbox.win{background:var(--safe-soft);color:var(--safe);border:1.5px solid var(--safe)}
+.msgbox.lose{background:var(--alert-soft);color:var(--alert);border:1.5px solid var(--alert)}
+.level{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.lv{font-family:var(--mono);font-weight:700;font-size:34px;width:70px;height:70px;border-radius:18px;background:var(--ink);color:var(--ink-fg);display:grid;place-items:center}
+.lv.S{background:linear-gradient(135deg,#f5a524,#ffd166);color:#3a2600}
+.lv.D{background:var(--alert);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 4px}
+.stats b{display:block;font-family:var(--mono);font-size:22px}
+.stats span{font-size:12px;color:var(--muted)}
+.recap{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.recap li{padding:10px 12px;border-radius:12px;font-size:13.5px;border:1.5px solid var(--line)}
+.recap li b{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-bottom:2px}
+.recap li b i{font-style:normal;font-size:11.5px;padding:0 8px;border-radius:99px;line-height:20px;white-space:nowrap;flex:none}
+.recap li.got{border-color:var(--safe);background:var(--safe-soft)}.recap li.got b i{background:var(--safe);color:#fff}
+.recap li.miss{border-color:var(--warn);background:var(--warn-soft)}.recap li.miss b i{background:var(--warn);color:#fff}
+.tips{display:grid;gap:8px;padding:0;margin:0;list-style:none;counter-reset:t}
+.tips li{display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:14px;counter-increment:t}
+.tips li::before{content:counter(t);width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--ink-fg);display:grid;place-items:center;font-family:var(--mono);font-size:13px}
+.help{display:grid;gap:10px}
+.help .row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:12px;border:1.5px solid var(--line);border-radius:14px;text-decoration:none;color:inherit}
+.help .num{font-family:var(--mono);font-weight:700;font-size:24px;color:var(--alert);min-width:3ch}
+.help .num.sm{font-size:13px;min-width:0;max-width:11ch;line-height:1.25;overflow-wrap:anywhere}
+.help b{display:block}.help small{color:var(--muted);font-size:13px}
+.slogan{background:var(--ink);color:var(--ink-fg);border-radius:18px;padding:18px;font-weight:700;line-height:1.7}
+.slogan em{font-style:normal;color:var(--gold)}
+.cf{position:fixed;top:-16px;width:9px;height:14px;z-index:45;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
+[hidden]{display:none!important}
+</style>
+
+<div class="wrap" id="app">
+
+  <!-- HOME -->
+  <section id="home" class="sec">
+    <div class="hero">
+      <svg class="art" viewBox="0 0 120 170" aria-hidden="true">
+        <path d="M60 0V70" stroke="#ffffff66" stroke-width="2" fill="none"/>
+        <path d="M60 70c0 18 -22 18 -22 34c0 14 18 20 28 8" stroke="#ffd166" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <circle cx="66" cy="136" r="22" fill="#ffd166"/><circle cx="66" cy="136" r="16" fill="none" stroke="#c9961a" stroke-width="2"/>
+        <text x="66" y="142" text-anchor="middle" font-size="16" font-weight="700" fill="#8a5a00" font-family="monospace">NT$</text>
+        <path d="M20 40c6-4 12-4 18 0M84 30c6-4 12-4 18 0" stroke="#ffffff33" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </svg>
+      <p class="eyebrow">防詐互動找碴</p>
+      <h1>穩賺不賠的陷阱</h1>
+      <p>揪出假投資真詐騙。你是剛領到薪水的大三生小安，3 種騙局正在等你上鉤。</p>
+      <div class="money"><b>NT$ 2,000</b><span>起，到 NT$ 50,000</span></div>
+    </div>
+
+    <h2 style="font-size:18px">選擇關卡</h2>
+    <div class="lvls" id="lvls"></div>
+    <div class="allclear" id="allclear" hidden></div>
+
+    <div class="row-between">
+      <span class="best">三關難度逐步提高，建議依序挑戰。</span>
+      <button class="btn btn-ghost btn-sm" id="snd" aria-pressed="true">音效：開</button>
+    </div>
+    <p class="muted" style="font-size:12px;text-align:center">遊戲中的帳號、群組、網站、銀行帳號與錢包地址皆為虛構，僅供防詐教育。</p>
+  </section>
+
+  <!-- BRIEF -->
+  <section id="brief" class="sec" hidden>
+    <div class="bhero" id="bhero"></div>
+    <div class="card" style="display:grid;gap:14px">
+      <h2 style="font-size:17px">任務流程</h2>
+      <ol class="steps" id="bsteps"></ol>
+      <div class="chips" id="bchips"></div>
+    </div>
+    <button class="btn btn-main" id="start">開始挑戰</button>
+    <button class="btn btn-ghost" id="backHome">回關卡選單</button>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="sec" hidden>
+    <div class="row-between"><span class="lvtag" id="lvtag"></span><span class="muted" style="font-size:12.5px" id="mist">點錯 0 次</span></div>
+    <div class="hud">
+      <div class="time" id="time">60.0</div>
+      <div class="bar"><i id="barfill"></i></div>
+      <div class="dots" id="dots" aria-label="已找到破綻"></div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="caption" id="caption"></div>
+    <div class="phone">
+      <div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"></span></span></div>
+      <div class="screen" id="screen"></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-ghost btn-sm" id="hint">提示（剩 2 次，-5 秒）</button>
+      <button class="btn btn-ghost btn-sm" id="quit">放棄回選單</button>
+    </div>
+    <ul class="log" id="log" aria-live="polite"></ul>
+    <button class="btn btn-main" id="toDecide" hidden>破綻集滿了，前往決定</button>
+  </section>
+
+  <!-- DECISION -->
+  <section id="decide" class="sec" hidden>
+    <div class="card" style="display:grid;gap:10px">
+      <p class="eyebrow" id="dEyebrow">最後一步</p>
+      <h2 style="font-size:20px;line-height:1.4" id="dTitle"></h2>
+      <div class="found-list" id="foundList"></div>
+    </div>
+    <div class="dm" id="dm"></div>
+    <div class="choice">
+      <button class="btn btn-main" id="pay"></button>
+      <button class="btn btn-safe" id="call"></button>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="result" class="sec" hidden>
+    <div id="verdict" class="msgbox"></div>
+    <div class="card level">
+      <div class="lv" id="lv">A</div>
+      <div><p class="eyebrow" style="color:var(--muted)" id="rLv">你的防詐等級</p><h2 id="lvname" style="font-size:20px"></h2><p class="muted" id="lvdesc" style="font-size:13px"></p></div>
+    </div>
+    <div class="stats">
+      <div><b id="s1">0</b><span>找到破綻</span></div>
+      <div><b id="s2">0</b><span>點錯次數</span></div>
+      <div><b id="s3">0</b><span>剩餘秒數</span></div>
+    </div>
+
+    <div class="card" style="display:grid;gap:12px">
+      <h2 style="font-size:18px" id="recapTitle">破綻解析</h2>
+      <ul class="recap" id="recap"></ul>
+    </div>
+
+    <div class="card" style="display:grid;gap:12px">
+      <h2 style="font-size:18px" id="tipsTitle">詐騙手法拆解</h2>
+      <ol class="tips" id="tips"></ol>
+    </div>
+
+    <div class="card" style="display:grid;gap:12px">
+      <h2 style="font-size:18px">遇到可疑訊息或已受騙，找這三個管道</h2>
+      <div class="help">
+        <a class="row" href="tel:165"><span class="num">165</span><span><b>反詐騙諮詢專線</b><small>收到投資邀約、要求匯款時，先打來查證。</small></span></a>
+        <a class="row" href="tel:110"><span class="num">110</span><span><b>警察機關</b><small>已經匯款或遇到緊急狀況，立刻報案。</small></span></a>
+        <a class="row" href="https://165dashboard.tw" target="_blank" rel="noopener"><span class="num sm">165dashboard.tw</span><span><b>165 打詐儀錶板</b><small>查看最新詐騙手法與統計。</small></span></a>
+      </div>
+      <p class="muted" style="font-size:12px">電話號碼可長按複製：165、110。</p>
+    </div>
+
+    <div class="slogan">網路投資凡是標榜<em>「保證獲利、穩賺不賠」</em>，或要求點擊陌生連結、匯款到指定帳戶，通通都是詐騙，有疑問立刻打 165 查證！</div>
+    <button class="btn btn-ink" id="next" hidden></button>
+    <button class="btn btn-main" id="again">再玩一次本關</button>
+    <button class="btn btn-ghost" id="toHome">回關卡選單</button>
+    <button class="btn btn-ghost" id="share">複製成績，分享給朋友</button>
+  </section>
+</div>
+
+<div class="overlay" id="ov" hidden><div class="ov-card" id="ovcard"></div></div>
+<div class="float" id="float" role="status"></div>
+
+<script>
+(function(){
+  /* ================= art helpers ================= */
+  function av(bg,skin,hair,shirt,size,o){
+    o=o||{};
+    var back=o.long?'<path d="M17 30c0-13 6-20 15-20s15 7 15 20v16H17z" fill="'+hair+'"/>':'';
+    var top=o.long?'<path d="M19 29c0-9 5-14 13-14s13 5 13 14c-4-4-8-6-13-6s-9 2-13 6z" fill="'+hair+'"/>'
+                  :'<path d="M19 29c-1-11 6-17 14-17 9 0 14 7 12 17-3-6-8-9-13-9s-10 3-13 9z" fill="'+hair+'"/>';
+    return '<span class="avs'+(o.ring?' ring':'')+'" style="width:'+size+'px;height:'+size+'px"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="'+bg+'"/>'+back+
+      '<path d="M6 64c3-15 15-21 26-21s23 6 26 21z" fill="'+shirt+'"/><circle cx="32" cy="29" r="12" fill="'+skin+'"/>'+top+'</svg></span>';
+  }
+  var AV={
+    alex:function(s,r){return av('#f3c6a5','#e8bd9d','#2b2220','#1f2a44',s,{ring:r})},
+    mei:function(s){return av('#ffd1dc','#f1c9ae','#3a2a2a','#e86a92',s,{long:true})},
+    kai:function(s){return av('#bfe0ff','#e0b394','#1b1b1b','#3a6ea5',s)},
+    jie:function(s){return av('#ffd9e6','#f2cdb5','#5a3425','#ff8fab',s,{long:true})},
+    min:function(s){return av('#ffe9b0','#e3b896','#222','#6a994e',s)},
+    emma:function(s){return av('#ffe0e8','#f4d2bc','#4a2f23','#d63a6f',s,{long:true})},
+    cs:function(s){return av('#d9e2ee','#efc9ad','#222','#2c5a8f',s)},
+    gray:function(s,c){return av(c||'#ddd','#ead2c0','#555','#999',s)}
+  };
+  var IC={
+    heart:'<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    chat:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    send:'<svg viewBox="0 0 24 24"><path d="M21 3L3 11l7 2 2 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    share:'<svg viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+  };
+  function lvIcon(n){
+    if(n===1) return '<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#0f2a43"/><path d="M18 12v14c0 8 14 8 14 0" stroke="#ffd166" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="32" cy="38" r="9" fill="#ffd166"/><circle cx="32" cy="38" r="6" fill="none" stroke="#c9961a" stroke-width="1.5"/><path d="M18 6v6" stroke="#fff6" stroke-width="2"/></svg>';
+    if(n===2) return '<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#c4285a"/><path d="M28 46s-16-10-16-22a9 9 0 0 1 16-5a9 9 0 0 1 16 5c0 12-16 22-16 22z" fill="#ffd1dc"/><circle cx="38" cy="36" r="9" fill="#ffd166"/><text x="38" y="40" text-anchor="middle" font-size="10" font-weight="700" fill="#8a5a00" font-family="monospace">$</text></svg>';
+    return '<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#17203a"/><rect x="10" y="12" width="36" height="28" rx="6" fill="#26345e"/><path d="M24 19l12 7-12 7z" fill="#ffd166"/><rect x="10" y="44" width="36" height="3" rx="1.5" fill="#d62839"/><rect x="16" y="22" width="30" height="2" fill="#ff2d55" opacity=".7"/></svg>';
+  }
+  function lvArt(n){
+    if(n===1) return '<svg class="art" viewBox="0 0 130 130"><circle cx="65" cy="65" r="52" fill="#ffffff14"/><circle cx="82" cy="78" r="26" fill="#ffd166"/><circle cx="82" cy="78" r="19" fill="none" stroke="#c9961a" stroke-width="2.5"/><text x="82" y="85" text-anchor="middle" font-size="18" font-weight="700" fill="#8a5a00" font-family="monospace">NT$</text><path d="M44 20v26c0 14 22 14 22 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
+    if(n===2) return '<svg class="art" viewBox="0 0 130 130"><path d="M65 112S14 80 14 46a25 25 0 0 1 51-6a25 25 0 0 1 51 6c0 34-51 66-51 66z" fill="#ffffff22"/><circle cx="88" cy="84" r="24" fill="#ffd166"/><text x="88" y="92" text-anchor="middle" font-size="22" font-weight="700" fill="#8a5a00" font-family="monospace">$</text></svg>';
+    return '<svg class="art" viewBox="0 0 130 130"><rect x="14" y="26" width="102" height="72" rx="14" fill="#ffffff18"/><path d="M54 46l32 19-32 19z" fill="#ffd166"/><rect x="14" y="60" width="102" height="5" fill="#ff2d55" opacity=".55"/><rect x="24" y="74" width="60" height="4" fill="#ffffff55"/></svg>';
+  }
+  var PIC_SVG='<svg class="bg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f1630"/><stop offset=".55" stop-color="#3a2a66"/><stop offset="1" stop-color="#d9a21b"/></linearGradient></defs>'+
+    '<rect width="400" height="400" fill="url(#pg)"/><circle cx="320" cy="96" r="44" fill="#ffd166" opacity=".85"/>'+
+    '<g fill="#121a36"><rect x="0" y="236" width="46" height="164"/><rect x="52" y="200" width="54" height="200"/><rect x="112" y="250" width="40" height="150"/><rect x="158" y="214" width="62" height="186"/><rect x="226" y="248" width="48" height="152"/><rect x="280" y="206" width="56" height="194"/><rect x="342" y="244" width="58" height="156"/></g>'+
+    '<g fill="#f3d27a" opacity=".7"><rect x="62" y="214" width="6" height="8"/><rect x="78" y="230" width="6" height="8"/><rect x="170" y="228" width="6" height="8"/><rect x="190" y="248" width="6" height="8"/><rect x="292" y="222" width="6" height="8"/><rect x="310" y="244" width="6" height="8"/></g>'+
+    '<rect x="0" y="340" width="400" height="60" fill="#0a0f22"/>'+
+    '<g><path d="M24 350c4-18 22-26 44-26h46c18 0 34 8 42 26z" fill="#e9eaee"/><path d="M60 326l18-14h42l16 14z" fill="#9fc3e8"/><circle cx="62" cy="352" r="14" fill="#111"/><circle cx="62" cy="352" r="6" fill="#aaa"/><circle cx="146" cy="352" r="14" fill="#111"/><circle cx="146" cy="352" r="6" fill="#aaa"/></g>'+
+    '<g><rect x="268" y="336" width="86" height="18" rx="3" fill="#4caf6e" stroke="#2d7a48"/><rect x="274" y="322" width="86" height="18" rx="3" fill="#59c27c" stroke="#2d7a48"/><rect x="262" y="350" width="86" height="18" rx="3" fill="#43a063" stroke="#2d7a48"/><circle cx="360" cy="372" r="16" fill="#ffd166" stroke="#c9961a" stroke-width="2"/><circle cx="332" cy="378" r="13" fill="#ffc13b" stroke="#c9961a" stroke-width="2"/></g></svg>';
+  function spark(color,up){
+    var pts=up?'0,48 14,44 28,46 42,36 56,40 70,28 84,30 98,18 112,22 126,10 140,6':'0,10 14,14 28,12 42,24 56,22 70,34 84,30 98,42 112,40 126,48 140,52';
+    return '<svg viewBox="0 0 140 56" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><polygon points="'+pts+' 140,56 0,56" fill="'+color+'" opacity=".12"/></svg>';
+  }
+  function bigChart(){
+    var bars='',x=4,hs=[18,24,16,30,26,38,34,46,40,54,50,60];
+    for(var i=0;i<hs.length;i++){var h=hs[i];bars+='<rect x="'+x+'" y="'+(64-h)+'" width="14" height="'+h+'" rx="2" fill="'+(i%3===1?'#ff6b6b':'#20d68a')+'"/>';x+=26}
+    return '<svg class="chart" viewBox="0 0 320 64" preserveAspectRatio="none">'+bars+'</svg>';
+  }
+  var VIDEO_SVG='<svg class="bg" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14264d"/><stop offset="1" stop-color="#070b18"/></linearGradient></defs>'+
+    '<rect width="300" height="400" fill="url(#vg)"/><g opacity=".5"><rect x="20" y="40" width="70" height="90" fill="#1b2f5e"/><rect x="210" y="30" width="70" height="110" fill="#1b2f5e"/><rect x="30" y="54" width="50" height="4" fill="#3b5ea8"/><rect x="220" y="46" width="50" height="4" fill="#3b5ea8"/></g>'+
+    '<path d="M30 400c0-70 52-104 120-104s120 34 120 104z" fill="#1d2a44"/><path d="M122 300l28 50 28-50z" fill="#f2f2f2"/><path d="M144 304h12l6 46-12 14-12-14z" fill="#c0392b"/>'+
+    '<rect x="132" y="236" width="36" height="40" fill="#d9a98a"/><ellipse cx="150" cy="190" rx="46" ry="56" fill="#e8bd9d"/>'+
+    '<path d="M104 182c-6-44 28-66 52-62 30 4 44 32 40 62-10-24-26-32-44-32s-36 8-48 32z" fill="#241f1f"/>'+
+    '<ellipse cx="132" cy="190" rx="5" ry="3.5" fill="#222"/><ellipse cx="168" cy="190" rx="5" ry="3.5" fill="#222"/><path d="M130 176q8-5 16 0M156 176q8-5 16 0" stroke="#241f1f" stroke-width="3" fill="none"/>'+
+    '<path d="M136 220q14 10 28 0" stroke="#8a4a3a" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
+
+  /* ================= hot helper ================= */
+  function H(k,inner,cls,st){
+    var t=k.split(':');
+    return '<button class="hot '+(cls||'')+'" data-'+t[0]+'="'+t[1]+'"'+(st?' style="'+st+'"':'')+'>'+inner+'</button>';
+  }
+
+  /* ================= scene renderers ================= */
+  var R={};
+  R.l1ig=function(){return '<div class="ig">'+
+    '<div class="ig-top">'+AV.alex(38,true)+'<div class="nm"><b>rich.alex_invest</b>'+H('d:d_sp','贊助')+'</div>'+H('d:d_fol','追蹤','fol')+'</div>'+
+    '<div class="stories">'+
+      H('d:d_story',AV.mei(44)+'限時動態')+H('d:d_story',AV.kai(44)+'旅行')+H('d:d_story',AV.min(44)+'美食')+H('d:d_story',AV.jie(44)+'日常')+'</div>'+
+    '<div class="bio">'+H('f:ig3','前投顧分析師｜內線飆股即時分享<br>私訊「我要賺」領取本週名單')+'</div>'+
+    '<div class="pic">'+PIC_SVG+H('f:ig2','<div class="big">月入 30 萬<small>小資族 3 個月翻身</small></div>')+'</div>'+
+    '<div class="dotsrow"><i></i><i></i><i></i></div>'+
+    H('d:d_acts','<span style="display:flex;gap:14px">'+IC.heart+IC.chat+IC.send+'</span>','ig-acts')+
+    '<div class="ig-body">'+
+      H('d:d_like','<b>12,384 個讚</b>')+
+      H('f:ig1','<b>rich.alex_invest</b> 跟著我投資，<b>穩賺不賠</b>！保證獲利，本金零風險，2,000 元就能入場。')+
+      H('d:d_tag','#投資理財 #小資翻身 #被動收入','tag')+
+      H('d:d_cm','<b>mei_0921</b><span>真的嗎？好心動</span>','cmt')+
+      H('d:d_cm','查看全部 842 則留言','',"color:var(--ig-mut)")+
+    '</div></div>'};
+  R.l1ln=function(){return '<div class="ln">'+
+    '<div class="ln-top">'+H('d:d_hd','<b>shared vision 投資交流群</b>')+'<span>(238)</span></div>'+
+    '<div class="ln-list">'+
+      '<div class="pin">'+H('d:d_pin','置頂公告：新朋友請先看群組規則')+'</div><div class="date">今天</div>'+
+      '<div class="msg">'+AV.kai(34)+'<div><div class="who">阿凱</div><div class="bub-wrap">'+H('d:d_hi','大家早安～','bub')+'<time>09:02</time></div></div></div>'+
+      '<div class="msg">'+AV.jie(34)+'<div><div class="who">小潔</div><div class="bub-wrap">'+H('f:ln3','<span class="shot-in"><small>本週交易損益</small><b>+NT$182,400</b><span>報酬率 +91.2%</span></span><span>老師帶單，這週我賺了 18 萬！</span>','shot')+'<time>09:08</time></div></div></div>'+
+      '<div class="msg">'+AV.mei(34)+'<div><div class="who">助理小美</div><div class="bub-wrap">'+H('f:ln1','歡迎新朋友！今天名額只剩 3 位，今天不加入就沒機會了。','bub')+'<time>09:15</time></div></div></div>'+
+      '<div class="msg">'+AV.mei(34)+'<div><div class="who">助理小美</div><div class="bub-wrap">'+H('f:ln2','請點此連結下載專屬 APP 開始操作：<span class="lk">https://sv-app.cc/join</span>','bub')+'<time>09:16</time></div></div></div>'+
+      '<div class="msg">'+AV.min(34)+'<div><div class="who">阿民</div><div class="bub-wrap">'+H('d:d_stk','👍','bub sticker')+'<time>09:17</time></div></div></div>'+
+      '<div class="msg me"><div class="bub-wrap"><time>已讀</time>'+H('d:d_read','請問要怎麼加入？','bub me')+'</div></div>'+
+    '</div></div>'};
+  R.l1wb=function(){return '<div class="web">'+
+    '<div class="urlbar">'+H('d:d_url','https://daddee-shop.top/invest')+'</div>'+
+    '<div class="nav">'+H('d:d_nav','<b>daddee<em>shop</em></b>')+'<div class="links">'+H('d:d_nav','首頁')+H('d:d_nav','關於我們')+'</div></div>'+
+    '<div class="web-hero"><h3>投資體驗方案<br>現在報名，立即入場</h3><p>完成付款後，專員將與你聯繫。</p></div>'+
+    H('f:wb2','<span>金管會核准</span><span>保證本金</span><span>銀行級加密</span>','badges')+
+    H('d:d_plan','<b>體驗入場方案</b><span>NT$ 2,000</span>','plan')+
+    '<div class="pay"><h4>付款方式：銀行轉帳</h4>'+H('f:wb1','銀行：○○商業銀行<br>帳號：0123-456-789-012<br>戶名：陳○宏')+'<p>付款後請截圖傳給 LINE 助理開通。</p></div>'+
+    '<div class="hours">'+H('d:d_hours','客服時間：週一至週五 09:00–18:00')+'</div>'+
+    '<div class="faq">'+H('d:d_faq','常見問題')+H('d:d_faq','聯絡我們')+'</div>'+
+    '<div class="copy">'+H('d:d_copy','© 2026 daddee shop')+'</div></div>'};
+
+  R.l2dm=function(){return '<div class="dt">'+
+    '<div class="dt-top">'+AV.emma(36)+'<div><b>Emma・29</b><span>海外金融從業・線上</span></div></div>'+
+    '<div class="dt-list">'+
+      '<div class="dt-card">'+AV.emma(56)+'<div>'+H('d:d_prof','<b>Emma</b>　新加坡<br><em>旅行</em><em>咖啡</em><em>投資理財</em>')+'</div></div>'+
+      '<div class="date" style="background:#0002;color:#fff">配對成功・昨天 22:10</div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2a1','才聊一天，我就覺得你是我命中註定的人，我好像愛上你了。','bub')+'<time>22:31</time></div></div></div>'+
+      '<div class="msg me"><div class="bub-wrap"><time>已讀</time>'+H('d:d_vid','要不要視訊看看你？','bub me')+'</div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2a2','我現在在飛機上，手機鏡頭壞了，視訊改天好嗎？','bub')+'<time>22:40</time></div></div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2a3','對了，我叔叔在公司內部操盤，帶我賺了不少。我也想帶你一起賺，以後一起買房。','bub')+'<time>22:42</time></div></div></div>'+
+    '</div>'+
+    '<div class="dt-input">'+H('d:d_input','傳送訊息…')+'</div></div>'};
+  R.l2ln=function(){return '<div class="ln">'+
+    '<div class="ln-top">'+H('d:d_hd','<b>Emma</b>')+'<span>LINE</span></div>'+
+    '<div class="ln-list"><div class="date">今天</div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('d:d_hi','早安，昨晚想你想到睡不著。','bub')+'<time>08:01</time></div></div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2b3','這個平台不是公開的，商店搜不到，用我給的連結下載就好：<span class="lk">https://cm-max.cc/vip</span>','bub')+'<time>08:05</time></div></div></div>'+
+      '<div class="msg me"><div class="bub-wrap"><time>已讀</time>'+H('d:d_read','我有點擔心，會不會有風險？','bub me')+'</div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2b1','先放 2,000 元試試水溫就好，賺到的話我保證你這週就回本。','bub')+'<time>08:09</time></div></div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('f:l2b2','這件事先不要跟你家人朋友說，他們不懂，會破壞我們的計畫。','bub')+'<time>08:11</time></div></div></div>'+
+      '<div class="msg">'+AV.emma(34)+'<div><div class="who">Emma</div><div class="bub-wrap">'+H('d:d_stk','😘','bub sticker')+'<time>08:12</time></div></div></div>'+
+    '</div></div>'};
+  R.l2app=function(){return '<div class="tr">'+
+    '<div class="tr-top">'+H('d:d_logo','<b>Coin<em>Max</em> 幣盈</b>')+'<span class="vip">VIP 3</span></div>'+
+    '<div class="balance"><small>帳戶總資產（TWD）</small><div class="amt">'+H('f:l2c1','186,420','','font-family:var(--mono);font-size:28px;font-weight:700;width:auto')+'</div><div class="gain">+818% 累計獲利</div>'+spark('#20d68a',true)+'</div>'+
+    H('f:l2c3','<span>12 國牌照認證</span><span>銀行級冷錢包</span><span>全球 300 萬用戶</span>','badges2')+
+    '<div class="tr-actions">'+H('d:d_dep','儲值')+H('d:d_wd','提領','y')+'</div>'+
+    '<div class="wd"><h4>提領申請處理中</h4>'+H('f:l2c2','提領前須先繳納 20% 個人所得稅 NT$37,284，繳納後 10 分鐘內到帳。')+'</div>'+
+    '<div class="mkt">'+H('d:d_mkt','<span>BTC/USDT</span><span class="up">+2.1%</span>')+H('d:d_mkt','<span>ETH/USDT</span><span class="up">+1.4%</span>')+H('d:d_cs','<span>24 小時 VIP 客服</span><span>›</span>')+'</div></div>'};
+
+  R.l3vid=function(){return '<div class="vd">'+
+    '<div class="vframe">'+VIDEO_SVG+'<div class="scan"></div><div class="glitch"></div>'+
+      '<div class="vd-name">'+AV.gray(26,'#334')+H('d:d_name','<b>周明哲　企業家</b>','','width:auto')+'</div>'+
+      H('f:l3a1','','face')+
+      '<div class="vd-side">'+H('d:d_like','<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#fff"/></svg>8.2萬')+H('d:d_like',IC.share.replace('currentColor','#fff')+'分享')+'</div>'+
+      H('f:l3a2','年化報酬 40%・保證兌現<small>名人親自帶單，名額限前 100 位</small>','promo')+
+    '</div>'+
+    '<div class="vd-info">'+H('d:d_cap','我公開自己的獲利祕密！#投資 #財富自由','', 'font-weight:700')+
+      H('f:l3a3','<div class="vd-c">留言功能已關閉・請點擊簡介連結領取名額</div>')+
+      H('d:d_music','♪ 原創音樂・周明哲','','color:#9aa')+'</div></div>'};
+  R.l3cs=function(){return '<div class="ln">'+
+    '<div class="ln-top">'+H('f:l3b1','<b>華盛證券 線上客服 ✔ 0912</b>')+'<span>LINE</span></div>'+
+    '<div class="ln-list"><div class="date">今天</div>'+
+      '<div class="msg">'+AV.cs(34)+'<div><div class="who">華盛證券 線上客服 ✔ 0912</div><div class="bub-wrap">'+H('d:d_greet','您好，這裡是華盛證券專屬客服，請問要開通 VIP 帳戶嗎？','bub')+'<time>14:20</time></div></div></div>'+
+      '<div class="msg me"><div class="bub-wrap"><time>已讀</time>'+H('d:d_read','好，要怎麼開通？','bub me')+'</div></div>'+
+      '<div class="msg">'+AV.cs(34)+'<div><div class="who">華盛證券 線上客服 ✔ 0912</div><div class="bub-wrap">'+H('f:l3b2','請提供您剛收到的 6 位數簡訊驗證碼，我幫您開通。','bub')+'<time>14:22</time></div></div></div>'+
+      '<div class="msg">'+AV.cs(34)+'<div><div class="who">華盛證券 線上客服 ✔ 0912</div><div class="bub-wrap">'+H('f:l3b3','若銀行詢問匯款用途，請回答是購買家電或朋友借款，以免被攔下。','bub')+'<time>14:25</time></div></div></div>'+
+      '<div class="msg me"><div class="bub-wrap"><time>已讀</time>'+H('d:d_read','好的，等我一下','bub me')+'</div></div>'+
+    '</div></div>'};
+  R.l3web=function(){return '<div class="web dark">'+
+    '<div class="urlbar">'+H('f:l3c1','https://hs-securities.vip/open（網站註冊 3 天）')+'</div>'+
+    '<div class="nav">'+H('d:d_nav','<b>華盛<em>證券</em></b>')+'<div class="links">'+H('d:d_nav','登入')+H('d:d_nav','開戶')+'</div></div>'+
+    '<div class="web-hero"><h3>AI 智能量化交易<br>讓資產自動長大</h3><p>全自動策略，24 小時不間斷。</p></div>'+
+    H('f:l3c3','<small>平台平均日報酬</small><b>3.0%</b><small>穩定複利，每日入帳</small>','rate')+bigChart()+
+    '<div class="pay"><h4>入金方式：USDT（TRC20）</h4>'+H('f:l3c2','請轉入以下錢包地址：<br>TQx7a8Rm2Zc5…Lp9v')+'<p>轉帳後請截圖提供給專屬客服。</p></div>'+
+    '<div class="hours">'+H('d:d_hours','客服時間：24 小時')+'</div>'+
+    '<div class="faq">'+H('d:d_faq','常見問題')+H('d:d_faq','隱私權政策')+'</div>'+
+    '<div class="copy">'+H('d:d_copy','© 2026 華盛證券')+'</div></div>'};
+
+  /* ================= level data ================= */
+  var LEVELS=[
+  { n:1, title:'假投資廣告', tag:'IG・LINE・投資網站', diff:1, time:60, need:5, bg:'linear-gradient(135deg,#0f2a43,#1f4d7a)',
+    story:'你是大三的小安，剛領到打工薪水。滑 IG 時看到一則「小額就能入場」的投資廣告，月入 30 萬的圖片讓你心動了……',
+    scenes:[
+      {id:'l1ig',label:'IG 廣告',ic:'IG',col:'linear-gradient(135deg,#f9a825,#ee2a7b,#6228d7)',flaws:['ig1','ig2','ig3'],cap:'你在 IG 滑到一則「贊助」貼文，帳號看起來好成功……',desc:'帳號、照片、貼文文案，哪裡不對勁？'},
+      {id:'l1ln',label:'LINE 群組',ic:'LN',col:'#06c755',flaws:['ln1','ln2','ln3'],cap:'你私訊後，被拉進 LINE 投資群，助理立刻熱情招呼。',desc:'助理的話術、群友的見證，有多少是劇本？'},
+      {id:'l1wb',label:'投資網站',ic:'WEB',col:'#e8590c',flaws:['wb1','wb2'],cap:'群組要你到網站「報名」，頁面看起來很專業。',desc:'認證標章、付款方式，誰在收你的錢？'}],
+    flaws:{
+      ig1:{n:'保證獲利、本金零風險',t:'任何投資都有風險。會說「穩賺不賠、保證獲利」的，就是詐騙話術。'},
+      ig2:{n:'炫富誘餌圖',t:'豪車、現金、「月入 30 萬」可以隨便拼圖，不能當作獲利證據。'},
+      ig3:{n:'自稱內線、引導私訊',t:'真正的投顧不會用「內線飆股」招攬，也不會要你私訊領名單。'},
+      ln1:{n:'製造急迫感',t:'「名額只剩 3 位、今天不加入就沒機會」是在逼你沒時間思考。'},
+      ln2:{n:'陌生連結與專屬 APP',t:'要你點陌生連結、下載「專屬 APP」，可能是假平台或盜取個資的程式。'},
+      ln3:{n:'暗樁見證與獲利截圖',t:'群裡的「賺到了」常是同夥假扮，獲利截圖也可以偽造。'},
+      wb1:{n:'匯款到個人帳戶',t:'正規公司不會請你把投資款匯到私人帳戶。戶名是個人，就該停手。'},
+      wb2:{n:'自封的認證標章',t:'「保證本金」「金管會核准」只是貼圖，沒有任何查證管道。有疑問就打 165。'}},
+    dm:{from:'助理小美',av:'mei',lines:['還在猶豫嗎？名額幫你保留到 <span class="cd" id="cd">09:59</span>，逾時就釋出給其他人囉。今天內匯款 2,000 元就能入場！','匯款後請截圖傳給我，我馬上幫你開通。'],cd:599},
+    dTitle:'你已看出 5 個破綻，這時對方傳來訊息', payBtn:'匯款 2,000 元到對方帳戶', callBtn:'先撥打 165 查證',
+    win:{t:'恭喜守住荷包！你成功識破「保證獲利」與「假投資網站」的陷阱，沒有讓血汗錢白白流走。',s:'你在匯款前先打 165 查證，這是最正確的做法。'},
+    lose:{t:'哎呀！你已匯出 2000 元給假網站「daddee shop」，對方已封鎖你，千萬別再投入更多資金！',s:'看出破綻後還是匯款，錢就回不來了。下次先打 165。',to:'時間到了，你還沒看穿全部破綻，就被推著匯款了。'},
+    callLines:[['',"撥號中……"],['agent','專員：您好，這裡是 165 反詐騙諮詢專線。'],['agent','專員：「保證獲利、陌生連結、匯到個人帳戶」是典型假投資詐騙，請不要匯款。'],['','專員：也請把對話截圖保存，必要時可到警察機關報案。']],
+    payLines:[['','已轉出 NT$2,000 至「陳○宏」。'],['bad','助理小美：收到囉！請稍等開通。'],['','（過了 10 分鐘）'],['bad','你已被「shared vision」群組移除，對方封鎖了你。']],
+    steps:['<b>先用高報酬吸引你。</b>「穩賺不賠」「月入 30 萬」是最常見的釣餌。','<b>把你拉進封閉群組。</b>助理熱情、群友集體附和，讓你以為大家都賺到了。','<b>引導你轉帳或下載 APP。</b>一旦匯出去，通常就被封鎖，或被要求追加更多資金。'],
+    amount:'2,000 元'},
+
+  { n:2, title:'甜蜜的投資', tag:'交友 App・LINE・假交易平台', diff:2, time:55, need:6, bg:'linear-gradient(135deg,#8a1f4a,#d63a6f)',
+    story:'你在交友 App 配對到一位自稱在海外工作的 Emma，聊得很開心。她說有個賺錢的好機會，想帶你一起……這是「殺豬盤」：先養感情，再榨乾你。',
+    scenes:[
+      {id:'l2dm',label:'交友 App',ic:'DM',col:'#ff5f8f',flaws:['l2a1','l2a2','l2a3'],cap:'你在交友 App 配對到自稱海外金融從業的 Emma，聊得很開心……',desc:'才認識多久？對方的話哪裡太快、太巧？'},
+      {id:'l2ln',label:'LINE 私聊',ic:'LN',col:'#06c755',flaws:['l2b1','l2b2','l2b3'],cap:'她說交友軟體太吵，把你帶到 LINE，還分享一個「內部」平台。',desc:'什麼叫「只有我們知道」？她要你瞞著誰？'},
+      {id:'l2app',label:'交易平台',ic:'APP',col:'#f0b90b',flaws:['l2c1','l2c2','l2c3'],cap:'你下載後看到帳戶賺了好多，想提領時卻出現一個新要求。',desc:'帳面數字、牌照標章、提領規則，誰說了算？'}],
+    flaws:{
+      l2a1:{n:'認識一天就示愛',t:'短時間內快速示愛、稱呼親暱，是在建立情感依賴，讓你降低戒心。'},
+      l2a2:{n:'找藉口不肯視訊',t:'一直不願視訊、或只肯傳照片，常是因為對方根本不是照片裡的人。'},
+      l2a3:{n:'把感情話題帶到投資',t:'交友對象主動分享「內部賺錢機會」，十之八九是詐騙。'},
+      l2b1:{n:'小額試水、保證回本',t:'先讓你小額賺到甜頭，再誘導加碼。任何「保證回本」都是謊言。'},
+      l2b2:{n:'要你瞞著家人朋友',t:'叫你保密，是為了讓身邊的人沒機會提醒你，是典型的孤立手法。'},
+      l2b3:{n:'私有平台與下載連結',t:'「商店搜不到」的投資平台，多半是專門騙人的假平台。'},
+      l2c1:{n:'帳面獲利可以任意顯示',t:'平台上的數字是對方寫的，看得到、領不到。'},
+      l2c2:{n:'提領前要先繳稅金',t:'真正的合法平台不會要你先繳錢才能提領。繳了，只會有下一筆。'},
+      l2c3:{n:'自封的牌照與用戶數',t:'「12 國牌照」「300 萬用戶」都沒有查證管道，只是裝飾。'}},
+    dm:{from:'Emma',av:'emma',lines:['寶貝，只差最後一步了。繳完 NT$37,284 稅金就能提領 186,420 元，我也幫你湊一部分，別讓我失望好嗎？','繳完我們就可以見面了。提領申請剩 <span class="cd" id="cd">09:59</span>'],cd:599},
+    dTitle:'你已看出 6 個破綻，Emma 傳來最後的訊息', payBtn:'繳納 37,284 元稅金，提領獲利', callBtn:'停止匯款，撥打 165 查證',
+    win:{t:'恭喜守住荷包！你識破「感情＋投資」的殺豬盤，沒有再多投入一毛錢。',s:'你在被情感推著走的時候，還是先找外部查證，這很不容易。'},
+    lose:{t:'哎呀！你繳了 37,284 元稅金，平台卻說還要再繳，Emma 已不回你訊息了……',s:'「繳稅才能提領」是殺豬盤的收網手法，繳了還有下一筆。',to:'時間到了，你還沒看穿全部破綻，就被情感推著繳錢了。'},
+    callLines:[['',"撥號中……"],['agent','專員：您好，這裡是 165 反詐騙諮詢專線。'],['agent','專員：認識沒多久就談感情、不肯視訊，又要你繳稅金才能提領，是典型「殺豬盤」，請停止匯款。'],['','專員：可以把對話與平台畫面截圖保存，也請告知身邊的家人。']],
+    payLines:[['','已繳納 NT$37,284。'],['','平台：系統審核中……'],['bad','平台：帳戶等級不足，需再繳 NT$60,000 升級才能提領。'],['bad','Emma 已將你封鎖。']],
+    steps:['<b>先經營感情。</b>快速示愛、找藉口不視訊，讓你放下戒心。','<b>再帶你投資。</b>小額試水、要你保密、用私有平台，把你和親友隔開。','<b>最後用帳面獲利逼你加碼。</b>提領時要先繳稅金、保證金，繳了還有下一筆。'],
+    amount:'37,284 元'},
+
+  { n:3, title:'名人廣告的真面目', tag:'AI 影片・假客服・仿冒券商', diff:3, time:50, need:6, bg:'linear-gradient(135deg,#17203a,#3b2a66)',
+    story:'你在短影音看到一位企業家說要「公開獲利祕密」。影片很逼真，連口氣都像本人……但現在連聲音和臉都能用 AI 做假。',
+    scenes:[
+      {id:'l3vid',label:'短影音廣告',ic:'AD',col:'#d62839',flaws:['l3a1','l3a2','l3a3'],cap:'你在短影音刷到一支「知名企業家」公開獲利祕密的影片。',desc:'臉、字幕、留言區，仔細看有沒有怪怪的？'},
+      {id:'l3cs',label:'假官方客服',ic:'LN',col:'#06c755',flaws:['l3b1','l3b2','l3b3'],cap:'你點進簡介連結，加了一個自稱券商的「官方客服」。',desc:'這個帳號真的是官方嗎？它要你做什麼？'},
+      {id:'l3web',label:'仿冒券商網站',ic:'WEB',col:'#2f80ed',flaws:['l3c1','l3c2','l3c3'],cap:'客服要你到網站開戶入金，一切看起來都很專業。',desc:'網址、報酬率、入金方式，哪裡不合理？'}],
+    flaws:{
+      l3a1:{n:'AI 換臉的破綻',t:'嘴型對不上、臉部邊緣閃動、畫面跳格，都是 AI 深偽常見的痕跡。'},
+      l3a2:{n:'名人背書＋保證報酬',t:'名人不會在廣告裡保證年化 40%，這種話本身就是詐騙訊號。'},
+      l3a3:{n:'關閉留言、只留連結',t:'關閉留言是怕有人提醒，把你導到簡介連結才能繼續下一步。'},
+      l3b1:{n:'非官方客服帳號',t:'名稱混入數字符號、沒有官方認證，只是長得像客服的個人帳號。'},
+      l3b2:{n:'索取簡訊驗證碼',t:'驗證碼就是你的鑰匙，任何人跟你要，都不能給。'},
+      l3b3:{n:'教你對銀行說謊',t:'要你騙過銀行行員，是為了躲開銀行的防詐攔阻。'},
+      l3c1:{n:'仿冒網址、新註冊',t:'網址和官方不同、結尾是 .vip，而且才註冊 3 天，就是假網站。'},
+      l3c2:{n:'要你用虛擬貨幣入金',t:'轉到陌生錢包的虛擬貨幣，幾乎沒辦法追回。'},
+      l3c3:{n:'日報酬 3% 不合理',t:'日報酬 3% 換算下來年報酬破千倍，不可能是正常投資。'}},
+    dm:{from:'華盛證券 線上客服',av:'cs',lines:['最後確認：您的帳戶將於 <span class="cd" id="cd">29:59</span> 後凍結，請立即以 USDT 入金 NT$50,000 完成實名驗證。','完成後請把交易截圖傳給我，我馬上為您解除凍結。'],cd:1799},
+    dTitle:'你已看出 6 個破綻，「客服」傳來最後通牒', payBtn:'依指示入金 50,000 元的 USDT', callBtn:'停止入金，撥打 165 查證',
+    win:{t:'恭喜守住荷包！你識破 AI 假名人廣告與假客服，沒有把錢送進騙子的錢包。',s:'真正要查證，是去官方網站或官方電話，不要點廣告裡的連結。'},
+    lose:{t:'哎呀！你已轉出 50,000 元的虛擬貨幣，網站消失、客服也封鎖了你，這種錢幾乎追不回來！',s:'轉進陌生錢包的虛擬貨幣，就像把現金扔進大海。',to:'時間到了，你還沒看穿全部破綻，就被「帳戶凍結」嚇到入金了。'},
+    callLines:[['',"撥號中……"],['agent','專員：您好，這裡是 165 反詐騙諮詢專線。'],['agent','專員：名人廣告、非官方客服、要驗證碼和虛擬貨幣入金，都是假券商詐騙的特徵，請不要入金。'],['','專員：要查證券商，請自己到官方網站或官方電話確認。']],
+    payLines:[['','已轉出 50,000 元等值 USDT 到指定錢包。'],['','客服：收到，正在為您開通。'],['bad','網站顯示：404 找不到頁面。'],['bad','客服已將你封鎖。']],
+    steps:['<b>用 AI 偽造名人。</b>換臉、仿聲音做出影片廣告，再關閉留言只留連結。','<b>假客服套資料。</b>要驗證碼、教你對銀行說謊，繞過防詐攔阻。','<b>要你用虛擬貨幣入金。</b>錢轉進陌生錢包很難追回，網站隨時會消失。'],
+    amount:'50,000 元'}
+  ];
+
+  var DECOY={
+    d_like:'按讚數可以買，它不是這題要找的破綻。',d_tag:'標籤是一般貼文用語。',d_sp:'「贊助」只表示這是廣告，重點要看內容怎麼說。',
+    d_fol:'追蹤按鈕是正常功能。',d_cm:'留言區的內容先放一邊，找更明確的破綻。',d_story:'限時動態列是 IG 的正常介面。',d_acts:'互動按鈕是正常功能。',
+    d_hi:'一般的招呼語，不是破綻。',d_read:'已讀標示或你自己的訊息，不是破綻。',d_hd:'群組或聊天室名稱不是這題要找的破綻。',d_pin:'這則公告本身看不出問題。',d_stk:'貼圖是正常功能。',
+    d_nav:'一般導覽列，不是破綻。',d_plan:'方案價格本身不是破綻，要看對方怎麼收錢。',d_faq:'一般頁尾連結。',d_url:'網址看起來陌生，但先找更明確的破綻。',
+    d_hours:'客服時間是一般資訊。',d_copy:'版權標示是正常內容。',
+    d_prof:'個人檔案是交友 App 的正常欄位。',d_vid:'你的訊息不是破綻，要看對方怎麼回。',d_input:'輸入框是正常功能。',
+    d_logo:'平台名稱本身不是破綻。',d_dep:'儲值按鈕是正常功能，但請想想錢進去之後能不能出來。',d_wd:'提領按鈕是正常功能，要看提領的規則。',d_mkt:'行情列表是正常介面。',d_cs:'客服入口本身不是破綻。',
+    d_name:'名人頭銜本身看不出問題，重點是影片內容。',d_cap:'影片標題是一般用語。',d_music:'配樂資訊是正常欄位。',d_greet:'一般的開場問候，重點看它接著要你做什麼。'
+  };
+
+  /* ================= state ================= */
+  var $=function(id){return document.getElementById(id)};
+  var LV, TOTAL, found, mistakes, hints, deadline, timerId, cur, running, finalLeft, cdId;
+  var RANK={S:5,A:4,B:3,C:2};
+
+  function store(k,v){try{if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v)}catch(e){return null}}
+  function getBest(){try{return JSON.parse(store('sv3')||'{}')}catch(e){return {}}}
+  function setBest(n,r){var b=getBest(); if(!b[n]||RANK[r]>RANK[b[n]]){b[n]=r; store('sv3',JSON.stringify(b))}}
+
+  function count(){return Object.keys(found).length}
+  function leftNow(){return Math.max(0,(deadline-performance.now())/1000)}
+  function flawList(){var o=[];LV.scenes.forEach(function(s){o=o.concat(s.flaws)});return o}
+  function sceneOf(f){for(var i=0;i<LV.scenes.length;i++) if(LV.scenes[i].flaws.indexOf(f)>-1) return i;return 0}
+  function toast(msg,ok){var f=$('float'); f.textContent=msg; f.className='float show'+(ok?' good':''); clearTimeout(toast.t); toast.t=setTimeout(function(){f.classList.remove('show')},1100)}
+  function addLog(title,text,cls){var li=document.createElement('li'); if(cls) li.className=cls; li.innerHTML=(title?'<b>'+title+'</b>':'')+text; var l=$('log'); l.insertBefore(li,l.firstChild)}
+  function show(id){['home','brief','game','decide','result'].forEach(function(s){$(s).hidden=(s!==id)}); window.scrollTo(0,0)}
+
+  /* ---------- sound ---------- */
+  var AC=null, snd=true;
+  function beep(f,d,t,v,delay){
+    if(!snd) return;
+    try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+      var o=AC.createOscillator(),g=AC.createGain(),at=AC.currentTime+(delay||0);
+      o.type=t||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.05,at);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+      o.connect(g);g.connect(AC.destination);o.start(at);o.stop(at+d)}catch(e){}
+  }
+  function good(){beep(740,.12);beep(988,.18,'sine',.05,.1)}
+  function bad(){beep(150,.28,'sawtooth',.04)}
+  function winS(){beep(523,.15);beep(659,.15,'sine',.05,.15);beep(784,.3,'sine',.05,.3)}
+  function loseS(){beep(220,.3,'sawtooth',.04);beep(165,.45,'sawtooth',.04,.28)}
+
+  /* ---------- home ---------- */
+  function renderHome(){
+    var b=getBest(), h='', all=true;
+    LEVELS.forEach(function(L){
+      var r=b[L.n]; if(!r) all=false;
+      var d=''; for(var i=1;i<=3;i++) d+='<i class="'+(i<=L.diff?'on':'')+'"></i>';
+      h+='<button class="lvcard" data-n="'+L.n+'"><span class="ico">'+lvIcon(L.n)+'</span><span><span class="no">LEVEL '+L.n+'</span><b>'+L.title+'</b><small>'+L.tag+'</small><span class="diff" aria-label="難度">'+d+'</span></span><span class="rk'+(r?' has '+r:'')+'">'+(r||'—')+'</span></button>';
+    });
+    $('lvls').innerHTML=h;
+    var ac=$('allclear');
+    if(all){ac.hidden=false; ac.textContent='三關全破！你已經能識破假投資、殺豬盤與 AI 假名人廣告。可以挑戰更高的等級。'}
+    else ac.hidden=true;
+  }
+  function openBrief(n){
+    LV=LEVELS[n-1];
+    var bh=$('bhero'); bh.style.background=LV.bg;
+    bh.innerHTML=lvArt(LV.n)+'<span class="no">LEVEL '+LV.n+'</span><h2>'+LV.title+'</h2><p>'+LV.story+'</p>';
+    var s='';
+    LV.scenes.forEach(function(sc){s+='<li><div class="ic" style="background:'+sc.col+'">'+sc.ic+'</div><div><b>檢查：'+sc.label+'</b><span>'+sc.desc+'</span></div></li>'});
+    $('bsteps').innerHTML=s;
+    $('bchips').innerHTML='<span class="chip">限時 <b>'+LV.time+'</b> 秒</span><span class="chip">藏有 <b>'+flawList().length+'</b> 個破綻，找出 <b>'+LV.need+'</b> 個</span><span class="chip">找到 <b>+1</b> 秒</span><span class="chip">點錯 <b>-3</b> 秒</span><span class="chip">提示 <b>-5</b> 秒（限 2 次）</span>';
+    show('brief');
+  }
+
+  /* ---------- game render ---------- */
+  function renderDots(){var h='';for(var i=0;i<LV.need;i++) h+='<i class="'+(i<count()?'on':'')+'"></i>';$('dots').innerHTML=h}
+  function renderTabs(){
+    var h='';
+    LV.scenes.forEach(function(s,i){
+      var c=s.flaws.filter(function(f){return found[f]}).length;
+      h+='<button class="tab" role="tab" aria-selected="'+(i===cur)+'" data-i="'+i+'">'+s.label+'<small>'+c+'/'+s.flaws.length+'</small></button>';
+    });
+    $('tabs').innerHTML=h;
+    $('caption').innerHTML='<b>STEP '+(cur+1)+'</b>'+LV.scenes[cur].cap;
+  }
+  function renderScreen(){
+    var s=$('screen'); s.innerHTML=R[LV.scenes[cur].id](); s.scrollTop=0;
+    Object.keys(found).forEach(function(f){var el=s.querySelector('[data-f="'+f+'"]'); if(el) el.classList.add('found')});
+  }
+
+  /* ---------- timer ---------- */
+  function tick(){
+    var left=leftNow();
+    $('time').textContent=left.toFixed(1);
+    $('time').classList.toggle('low',left<=15);
+    var b=$('barfill'); b.style.width=Math.min(100,left/TOTAL*100)+'%'; b.classList.toggle('low',left<=15);
+    if(left<=0){stop();finish(false,'timeout')}
+  }
+  function stop(){clearInterval(timerId);running=false}
+
+  function start(){
+    TOTAL=LV.time; found={}; mistakes=0; hints=2; cur=0; running=true; finalLeft=0;
+    $('log').innerHTML=''; $('toDecide').hidden=true;
+    $('hint').textContent='提示（剩 2 次，-5 秒）'; $('hint').disabled=false; $('mist').textContent='點錯 0 次';
+    $('lvtag').textContent='LEVEL '+LV.n+'・'+LV.title;
+    deadline=performance.now()+TOTAL*1000;
+    show('game'); renderDots(); renderTabs(); renderScreen(); tick();
+    timerId=setInterval(tick,100); beep(660,.1);
+  }
+
+  function onHit(e){
+    if(!running) return;
+    var el=e.target.closest('.hot'); if(!el) return;
+    var f=el.getAttribute('data-f'), d=el.getAttribute('data-d');
+    el.classList.remove('hint');
+    if(f){
+      if(found[f]) return;
+      found[f]=1; el.classList.add('found'); deadline+=1000;
+      addLog(LV.flaws[f].n+'　+1 秒',LV.flaws[f].t);
+      renderDots(); renderTabs(); toast('找到破綻！+1 秒',true); good();
+      if(count()>=LV.need){
+        stop(); finalLeft=leftNow(); $('time').textContent=finalLeft.toFixed(1);
+        $('toDecide').textContent=LV.need+' 個破綻集滿了，前往決定'; $('toDecide').hidden=false; toast(LV.need+' 個破綻集滿！',true);
+        $('toDecide').scrollIntoView({behavior:'smooth',block:'center'});
+      } else tick();
+    } else if(d){
+      mistakes++; deadline-=3000;
+      el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+      addLog('',(DECOY[d]||'這是正常內容。')+'（-3 秒）','ok');
+      $('mist').textContent='點錯 '+mistakes+' 次'; toast('-3 秒'); bad(); tick();
+    }
+  }
+
+  function useHint(){
+    if(!running||hints<=0) return;
+    var target=flawList().filter(function(f){return !found[f]})[0]; if(!target) return;
+    hints--; deadline-=5000; tick();
+    var si=sceneOf(target);
+    if(si!==cur){cur=si;renderTabs();renderScreen()}
+    var el=$('screen').querySelector('[data-f="'+target+'"]');
+    if(el){el.classList.add('hint');el.scrollIntoView({block:'center'})}
+    addLog('提示（-5 秒）','注意「'+LV.scenes[si].label+'」畫面中虛線標出的地方。','hint');
+    $('hint').textContent=hints>0?'提示（剩 '+hints+' 次，-5 秒）':'提示已用完'; $('hint').disabled=hints<=0; beep(520,.12,'triangle');
+  }
+
+  /* ---------- overlays ---------- */
+  function overlay(kind,cb){
+    var o=$('ov'),c=$('ovcard'),lines=kind==='call'?LV.callLines:LV.payLines;
+    c.innerHTML=kind==='call'?'<div class="ov-ic call">165</div><h2 style="font-size:19px">撥打 165 反詐騙專線</h2><div class="ov-lines" id="ovl"></div>'
+                            :'<div class="ov-ic pay">NT$</div><h2 style="font-size:19px">轉帳處理中</h2><div class="ov-lines" id="ovl"></div>';
+    o.hidden=false; var box=$('ovl'),i=0;
+    (function next(){
+      if(i<lines.length){
+        var p=document.createElement('p'); if(lines[i][0]) p.className=lines[i][0]; p.textContent=lines[i][1];
+        box.appendChild(p); i++; if(kind==='call') beep(600+i*60,.08,'triangle'); setTimeout(next,i===1?500:900);
+      } else {
+        var b=document.createElement('button'); b.className='btn '+(kind==='call'?'btn-safe':'btn-main'); b.textContent='查看結算';
+        b.addEventListener('click',function(){o.hidden=true;cb()}); c.appendChild(b); b.focus();
+      }
+    })();
+  }
+  function confetti(){
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var cols=['#f5a524','#0b8f6a','#d62839','#2f80ed','#ffd166'];
+    for(var i=0;i<44;i++){
+      var d=document.createElement('i'); d.className='cf';
+      d.style.left=Math.random()*100+'vw'; d.style.background=cols[i%cols.length];
+      d.style.animationDuration=(1.8+Math.random()*1.6)+'s'; d.style.animationDelay=(Math.random()*.6)+'s';
+      document.body.appendChild(d); setTimeout(function(n){n.remove()},4200,d);
+    }
+  }
+
+  /* ---------- decision / result ---------- */
+  function goDecide(){
+    $('dEyebrow').textContent='LEVEL '+LV.n+'・最後一步';
+    $('dTitle').textContent=LV.dTitle;
+    $('foundList').innerHTML=flawList().filter(function(f){return found[f]}).map(function(f){return '<span>'+LV.flaws[f].n+'</span>'}).join('');
+    var a=AV[LV.dm.av]?AV[LV.dm.av](28):'';
+    $('dm').innerHTML='<div class="top"><div>'+a+'<b>'+LV.dm.from+'</b></div><span>剛剛</span></div>'+LV.dm.lines.map(function(l){return '<div class="bub-wrap"><div class="bub">'+l+'</div></div>'}).join('');
+    $('pay').textContent=LV.payBtn; $('call').textContent=LV.callBtn;
+    var sec=LV.dm.cd; clearInterval(cdId);
+    function fmt(){var e=$('cd'); if(e) e.textContent=('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+(sec%60)).slice(-2)}
+    fmt(); cdId=setInterval(function(){sec=Math.max(0,sec-1);fmt()},1000);
+    show('decide');
+  }
+
+  function finish(win,why){
+    stop(); clearInterval(cdId);
+    var left=finalLeft||0, vd=$('verdict');
+    if(win){vd.className='msgbox win'; vd.innerHTML=LV.win.t+'<small>'+LV.win.s+'</small>'}
+    else{vd.className='msgbox lose'; vd.innerHTML=LV.lose.t+'<small>'+(why==='timeout'?LV.lose.to:LV.lose.s)+'</small>'}
+    var lv,name,desc;
+    if(!win){lv='D';name='還需加強';desc='先查證，再決定要不要匯款。'}
+    else if(left>=TOTAL*.55&&mistakes<=1){lv='S';name='防詐大師';desc='又快又準，騙子很難騙到你。'}
+    else if(mistakes<=2){lv='A';name='防詐達人';desc='看穿大部分話術，繼續保持。'}
+    else if(mistakes<=4){lv='B';name='防詐新手';desc='有守住荷包，再多練習會更穩。'}
+    else{lv='C';name='驚險過關';desc='雖然過關，點錯不少，多留意常見話術。'}
+    $('rLv').textContent='LEVEL '+LV.n+'・防詐等級';
+    $('lv').textContent=lv; $('lv').className='lv '+lv; $('lvname').textContent=name; $('lvdesc').textContent=desc;
+    $('s1').textContent=count(); $('s2').textContent=mistakes; $('s3').textContent=Math.round(left);
+    var all=flawList();
+    $('recapTitle').textContent=LV.title+'：'+all.length+' 個破綻解析';
+    $('recap').innerHTML=all.map(function(f){var g=!!found[f];
+      return '<li class="'+(g?'got':'miss')+'"><b><span>'+LV.scenes[sceneOf(f)].label+'｜'+LV.flaws[f].n+'</span><i>'+(g?'已找到':'漏掉了')+'</i></b>'+LV.flaws[f].t+'</li>'}).join('');
+    $('tipsTitle').textContent='「'+LV.title+'」手法拆解';
+    $('tips').innerHTML=LV.steps.map(function(t){return '<li><span>'+t+'</span></li>'}).join('');
+    var nx=$('next');
+    if(win&&LEVELS[LV.n]){nx.hidden=false; nx.textContent='下一關：'+LEVELS[LV.n].title; nx.dataset.n=LV.n+1}
+    else nx.hidden=true;
+    if(win) setBest(LV.n,lv);
+    show('result');
+    if(win){winS();confetti()} else loseS();
+  }
+
+  function shareText(){
+    return '我在《穩賺不賠的陷阱》第 '+LV.n+' 關「'+LV.title+'」拿到防詐等級 '+$('lv').textContent+'（'+$('lvname').textContent+'），找到 '+$('s1').textContent+' 個詐騙破綻。遇到「保證獲利」的投資，先打 165 查證！';
+  }
+
+  /* ---------- wire up ---------- */
+  $('lvls').addEventListener('click',function(e){var c=e.target.closest('.lvcard'); if(c) openBrief(+c.getAttribute('data-n'))});
+  $('start').addEventListener('click',start);
+  $('backHome').addEventListener('click',function(){renderHome();show('home')});
+  $('toHome').addEventListener('click',function(){renderHome();show('home')});
+  $('quit').addEventListener('click',function(){stop();clearInterval(cdId);renderHome();show('home')});
+  $('screen').addEventListener('click',onHit);
+  $('tabs').addEventListener('click',function(e){var t=e.target.closest('.tab'); if(!t) return; cur=+t.getAttribute('data-i'); renderTabs(); renderScreen()});
+  $('hint').addEventListener('click',useHint);
+  $('toDecide').addEventListener('click',goDecide);
+  $('pay').addEventListener('click',function(){clearInterval(cdId);overlay('pay',function(){finish(false,'pay')})});
+  $('call').addEventListener('click',function(){clearInterval(cdId);overlay('call',function(){finish(true,'call')})});
+  $('again').addEventListener('click',function(){openBrief(LV.n)});
+  $('next').addEventListener('click',function(){openBrief(+this.dataset.n)});
+  $('snd').addEventListener('click',function(){snd=!snd; this.textContent='音效：'+(snd?'開':'關'); this.setAttribute('aria-pressed',snd)});
+  $('share').addEventListener('click',function(){
+    var btn=this,t=shareText();
+    function ok(){btn.textContent='已複製成績'; setTimeout(function(){btn.textContent='複製成績，分享給朋友'},1800)}
+    function fb(){var ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+      try{document.execCommand('copy');ok()}catch(e){btn.textContent=t} ta.remove()}
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,fb); else fb();
+  });
+  renderHome();
+})();
+</script>
